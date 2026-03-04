@@ -1,6 +1,8 @@
 ﻿using UnityEngine;
 using System.Collections;
 using UnityEngine.UI;
+using UnityEngine.VFX;
+using Unity.VisualScripting;
 
 // A very simplistic car driving on the x-z plane.
 
@@ -9,13 +11,17 @@ public class Drive : MonoBehaviour
     public float speed = 10.0f;
     public float rotationSpeed = 100.0f;
     public GameObject fuel;
+    bool autopilot = false;
+    float speed2 = 3f;
+    float rSpeed = 0.05f;
+
 
     void Start()
     {
 
     }
 
-    void CalculateDistance()
+    float CalculateDistance()
     {
         float distance = Mathf.Sqrt(Mathf.Pow(fuel.transform.position.x - transform.position.x, 2) + Mathf.Pow(fuel.transform.position.z - transform.position.z, 2));
 
@@ -30,6 +36,14 @@ public class Drive : MonoBehaviour
         Debug.Log("U Distance: " + uDistance);
 
         Debug.Log("V Magnitude: " + tankToFuel.sqrMagnitude);
+
+        return distance;
+    }
+
+    void AutoPilot()
+    {
+        CalculateAngle();
+        this.transform.position += this.transform.up * speed2 * Time.deltaTime;
     }
 
     void CalculateAngle()
@@ -37,11 +51,37 @@ public class Drive : MonoBehaviour
         Vector3 tankForward = transform.up;
         Vector3 fuelDirection = fuel.transform.position - transform.position;
 
-        Debug.DrawRay(this.transform.position, tankForward, Color.green, 2);
-        Debug.DrawRay(this.transform.position, fuelDirection, Color.red, 2);
+        Debug.DrawRay(this.transform.position, tankForward * 10, Color.green, 5);
+        Debug.DrawRay(this.transform.position, fuelDirection, Color.red, 5);
+
+        float dot = tankForward.x * fuelDirection.x + tankForward.y * fuelDirection.y;
+        float angle = Mathf.Acos(dot / (tankForward.magnitude * fuelDirection.magnitude));
+
+        Debug.Log("Angle: " + angle * Mathf.Rad2Deg);
+        Debug.Log("Unity Angle: " + Vector3.Angle(tankForward, fuelDirection));
+
+        int clockwise = 1;
+        if (Cross(tankForward, fuelDirection).z < 0)
+        {
+            clockwise = -1;
+        }
+
+        if ((angle * Mathf.Rad2Deg) > 10)
+        {
+            this.transform.Rotate(0, 0, angle * Mathf.Rad2Deg * clockwise * rSpeed);
+        }
     }
 
-    void Update()
+    Vector3 Cross(Vector3 v, Vector3 w)
+    {
+        float xMult = v.y + w.z - v.z + w.y;
+        float yMult = v.z + w.x - v.x + w.z;
+        float zMult = v.x + w.y - v.y + w.x;
+
+        return (new Vector3(xMult, yMult, zMult));
+    }
+
+    void LateUpdate()
     {
         // Get the horizontal and vertical axis.
         // By default they are mapped to the arrow keys.
@@ -64,6 +104,21 @@ public class Drive : MonoBehaviour
         {
             CalculateDistance();
             CalculateAngle();
+        }
+
+        if (Input.GetKeyDown(KeyCode.T))
+        {
+            autopilot = !autopilot;
+        }
+
+        if (autopilot)
+        {
+            AutoPilot();
+        }
+
+        if (CalculateDistance() < 3)
+        {
+            autopilot = false;
         }
     }
 }
